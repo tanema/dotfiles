@@ -30,6 +30,8 @@ brew 'llvm'
 brew 'zig'
 brew 'zls'
 brew 'arduino-cli'
+brew 'just'
+brew 'devcontainer'
 
 npm 'svelte-language-server'
 go 'golang.org/x/tools/gopls'
