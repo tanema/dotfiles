@@ -169,7 +169,15 @@ if [[ "$parent_cmd" == *"--dangerously-skip-permissions"* ]]; then
     skip_perms="⚡  "
 fi
 
-line1="${blue}${model_name}${reset}"
+profile=$(basename "$config_dir")
+case "$profile" in
+    work)     profile_color="$orange" ;;
+    personal) profile_color="$magenta" ;;
+    *)        profile_color="$dim"; profile="default" ;;
+esac
+
+line1="${profile_color}[${profile}]${reset} "
+line1+="${blue}${model_name}${reset}"
 line1+="${sep}"
 line1+="✍️ ${pct_color}${pct_used}%${reset}"
 line1+="${sep}"

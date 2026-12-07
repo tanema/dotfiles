@@ -63,7 +63,7 @@ ${MAGENTA}reload${RESET}  Reload shell config to update any changes.
 ${MAGENTA}neovim${RESET}  Update neovims packages, requires neovim to already be installed and setup.
 ${MAGENTA}coffee${RESET}  Launch caffeinate -i in background tracking pid to keep the computer awake.
 ${MAGENTA}kill${RESET}    Restart macos services [Audio, Finder, Dock, UI].
-${MAGENTA}bot${RESET}     Start claude with a named config, defaults to work [work, personal].
+${MAGENTA}bot${RESET}     Start claude with a named config. [work, personal].
 ${MAGENTA}zsh${RESET}     ZSH additions called in zshrc. [env vars, prompt].
 ${MAGENTA}help${RESET}    Display this message.
 EOF
