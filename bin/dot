@@ -128,7 +128,7 @@ function link_config_files() {
 	log "link config files"
 	for key value in "${(@kv)confLinks}"; do 
 		log "=> ln -sf dotfiles/$key ~/$value" 
-		ln -sf "$DOTFILES/$key" "$HOME/$value"
+		ln -sfn "$DOTFILES/$key" "$HOME/$value"
 	done
 }
 
