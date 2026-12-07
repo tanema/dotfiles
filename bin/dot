@@ -12,14 +12,17 @@ CAFFIENE_PID_FILE="/tmp/caffeinate.pid"
 BOLD="\033[1m"
 BLUE="\033[34;1m"
 MAGENTA="\033[35m"
+CYAN="\033[36m"
 BRIGHT="\033[97m"
 RESET="\033[0m"
  
 declare -A confLinks=(
+  [claude/work/CLAUDE.md]=".config/claude/work/CLAUDE.md"
+  [claude/work/settings.json]=".config/claude/work/settings.json"
+  [claude/personal/CLAUDE.md]=".config/claude/personal/CLAUDE.md"
+  [claude/personal/settings.json]=".config/claude/personal/settings.json"
 	[bin/dot]=".local/bin/dot"
 	[Brewfile]=".config/homebrew/Brewfile"
-	[claude/CLAUDE.md]=".config/claude/CLAUDE.md"
-	[claude/settings.json]=".config/claude/settings.json"
 	[config.ghostty]=".config/ghostty/config.ghostty"
 	[git/config]=".config/git/config"
 	[git/ignore]=".config/git/ignore"
@@ -28,9 +31,11 @@ declare -A confLinks=(
 	[tmux.conf]=".config/tmux/tmux.conf"
 	[zshrc]=".zshrc"
 )
- 
+
+
 declare -a defaultDirs=(
-	".config/claude/themes"
+	".config/claude/work/themes"
+	".config/claude/personal/themes"
 	".config/ghostty"
 	".config/git"
 	".config/homebrew"
@@ -53,19 +58,14 @@ ${BRIGHT}${BOLD}dot${RESET} is a quick tool to assit my dotfiles.
 
 ${BRIGHT}${BOLD}Subcommands:${RESET}
 
-${MAGENTA}install${RESET}         Run install flow, [ssh, gpg, macos, theme, neovim]
-${MAGENTA}update${RESET}          Run update flow, [neovim]
-${MAGENTA}reload${RESET}          Reload shell config to update any changes.
-${MAGENTA}ssh${RESET}             Setup the ssh key, on the keychain and helps add it to github.
-${MAGENTA}gpg${RESET}             Setup the gpg key, helps add it to github.
-${MAGENTA}macos${RESET}           Setup macOS defaults through the defaults cli.
-${MAGENTA}theme${RESET}           [Re]Generate theme files in the dotfiles using envsubst templates.
-${MAGENTA}neovim${RESET}          Update neovims packages, requires neovim to already be installed and setup.
-${MAGENTA}coffee${RESET}          Launch caffeinate -i in background tracking pid to keep the computer awake.
-${MAGENTA}turkey${RESET}          Kill caffeinate if running so the machine can sleep again.
-${MAGENTA}death${RESET}           Restart macos services [Audio, Finder, Dock, UI].
-${MAGENTA}zsh${RESET}             ZSH additions [env vars, prompt].
-${MAGENTA}help${RESET}            Display this message.
+${MAGENTA}up${RESET}      Install or update tooling required for work
+${MAGENTA}reload${RESET}  Reload shell config to update any changes.
+${MAGENTA}neovim${RESET}  Update neovims packages, requires neovim to already be installed and setup.
+${MAGENTA}coffee${RESET}  Launch caffeinate -i in background tracking pid to keep the computer awake.
+${MAGENTA}kill${RESET}    Restart macos services [Audio, Finder, Dock, UI].
+${MAGENTA}bot${RESET}     Start claude with a named config, defaults to work [work, personal].
+${MAGENTA}zsh${RESET}     ZSH additions called in zshrc. [env vars, prompt].
+${MAGENTA}help${RESET}    Display this message.
 EOF
 )
 
@@ -86,23 +86,48 @@ function banner() {
 
 function log() {
 	if [[ -z "$VERBOSE" ]]; then; return 0; fi
-	echo "$@"
+	echo "${MAGENTA}DOT:${RESET} ${CYAN}$@${RESET}"
+}
+
+function dot_up() { 
+  cd $DOTFILES
+  banner
+	fresh_install=false
+	if [[ $1 == "hard" ]]; then
+		fresh_install=true
+	elif ! command -v brew >/dev/null 2>&1; then
+		fresh_install=true
+	fi
+ 	if $fresh_install; then
+		log "fresh install"
+		ensure_default_files
+		link_config_files
+		install_homebrew
+	fi
+ 	dot_brew
+  dot_neovim
+ 	if $fresh_install; then
+		dot_ssh
+		dot_gpg
+		dot_macos
+		dot_theme
+	fi
 }
 
 function ensure_default_files() {
-	log "DOT: ensure default files"
+	log "ensure default files"
 	for item in "${defaultDirs[@]}"; do
-		log "  mkdir -p ~/$item"
+		log "=> mkdir -p ~/$item"
 		mkdir -p "$HOME/$item"
 	done
-	log "  touch ~/.config/git/config.local"
+	log "=> touch ~/.config/git/config.local"
   touch "$HOME/.config/git/config.local"
 }
 
 function link_config_files() {
-	log "DOT: link config files"
+	log "link config files"
 	for key value in "${(@kv)confLinks}"; do 
-		log "  ln -sf dotfiles/$key ~/$value" 
+		log "=> ln -sf dotfiles/$key ~/$value" 
 		ln -sf "$DOTFILES/$key" "$HOME/$value"
 	done
 }
@@ -111,34 +136,17 @@ function install_homebrew() {
  	if command -v brew >/dev/null 2>&1; then
 		return 0
 	fi
- 	log "DOT: installing homebrew"
+ 	log "installing homebrew"
 	NONINTERACTIVE=1 curl -fsSL https://raw.githubusercontent.com/Homebrew/install/master/install.sh | bash
 	eval "$(/opt/homebrew/bin/brew shellenv)"
 }
 
-function dot_install() {
-  cd $DOTFILES
-  banner
-  ensure_default_files
- 	link_config_files
- 	install_homebrew
- 	dot_brew
-  dot_ssh
-  dot_gpg
-  dot_macos
-  dot_theme
-  dot_neovim
-}
-
-function dot_update() {
-  banner
- 	dot_brew
-  dot_neovim
-}
-
 function dot_brew() {
- 	log "DOT: brew bundle install --global"
- 	brew bundle install --global --upgrade --force-cleanup
+	# Got stuck updating neovim once and required the following 
+	# rm -rf "$(brew --cache)/neovim--git"
+	# brew upgrade --fetch-HEAD neovim
+ 	log "brew bundle install --global"
+ 	brew bundle install --global --upgrade --force --force-cleanup
 }
 
 function dot_reload() {
@@ -147,10 +155,11 @@ function dot_reload() {
 }
 
 function dot_gpg() {
- 	log "DOT: gpg"
+ 	log "gpg"
 	GPG_KEY_COUNT=$(gpg --list-keys --with-colons 2>/dev/null | grep -c '^pub:')
+ 	log "gpg key count: $GPG_KEY_COUNT"
   if [[ ! -z "$GPG_KEY_COUNT" ]]; then; return 0; fi
- 	log "DOT: gpg setup"
+ 	log "gpg setup"
   gpg --default-new-key-algo rsa4096 --gen-key
   gpg --armor --export $(gpg --list-keys --with-colons --with-fingerprint | awk -F: '/^fpr:/ { print $10 }' | tail -n 1) | pbcopy
   open "https://github.com/settings/keys"
@@ -158,13 +167,13 @@ function dot_gpg() {
 }
 
 function dot_ssh() {
- 	log "DOT: ssh"
+ 	log "ssh check"
   # Ensure we have our ssh key setup if this is the first time.
   if [[ -f "$HOME/.ssh/id_rsa" ]]; then; 
 		return 0; 
 	fi
 
- 	log "DOT: ssh setup"
+ 	log "ssh setup"
   mkdir -p "$HOME/.ssh"
   read -r "ssh_email?Enter your email for the SSH key: "
   ssh-keygen -t rsa -b 4096 -C "$ssh_email"
@@ -176,7 +185,7 @@ function dot_ssh() {
 }
 
 function dot_macos() {
- 	log "DOT: macos defaults"
+ 	log "macos defaults"
   defaults write NSGlobalDomain AppleFontSmoothing -int 1 # Enable subpixel font rendering on non-Apple LCDs 
   defaults write NSGlobalDomain AppleKeyboardUIMode -int 3 # Enable full keyboard access for all controls (e.g. enable Tab in modal dialogs)
   defaults write NSGlobalDomain ApplePressAndHoldEnabled -bool false # Disable press-and-hold for keys in favor of key repeat
@@ -229,43 +238,60 @@ function dot_macos() {
 }
 
 function dot_theme() {
-	log "DOT: generating theme"
+	log "generating theme"
   # source the colorscheme variables as env vars to use in envsubst
   $(jq -r 'keys[] as $k | "export \($k)=\(.[$k])"' "$COLORSCHEME")
   mkdir -p "$XDG_CONFIG_HOME/claude/themes"
-  envsubst < "$DOTFILES/colorscheme/claude.tmpl" > "$XDG_CONFIG_HOME/claude/themes/timscheme.json"
+  envsubst < "$DOTFILES/colorscheme/claude.tmpl" > "$XDG_CONFIG_HOME/claude/work/themes/timscheme.json"
+  envsubst < "$DOTFILES/colorscheme/claude.tmpl" > "$XDG_CONFIG_HOME/claude/personal/themes/timscheme.json"
   mkdir -p "$XDG_CONFIG_HOME/ghostty/themes"
   envsubst < "$DOTFILES/colorscheme/ghostty.tmpl" > "$XDG_CONFIG_HOME/ghostty/themes/timscheme"
   envsubst < "$DOTFILES/colorscheme/nvim.tmpl.lua" > "$DOTFILES/nvim/colors/timscheme.lua"
 }
 
 function dot_neovim() {
-	log "DOT: updating neovim pkgs"
+	log "updating neovim pkgs"
   nvim --headless --cmd ":lua vim.cmd('packupdate'); os.exit(0)"
   echo '' # the last command has no newline
 }
 
 function dot_coffee() {
-  if [[ -f "$CAFFIENE_PID_FILE" ]] && kill -0 "$(cat "$CAFFIENE_PID_FILE")" 2>/dev/null; then
-    return 0
-  fi
-  nohup caffeinate -dis >/dev/null 2>&1 &
-  disown
-  echo $! >"$CAFFIENE_PID_FILE"
+	if [[ "$1" == "stop" ]]; then
+		if [[ -f "$CAFFIENE_PID_FILE" ]]; then
+			kill "$(cat "$CAFFIENE_PID_FILE")" 2>/dev/null
+			rm -f "$CAFFIENE_PID_FILE"
+		fi
+		return 0
+	elif [[ -f "$CAFFIENE_PID_FILE" ]] && kill -0 "$(cat "$CAFFIENE_PID_FILE")" 2>/dev/null; then
+		return 0
+	fi
+	nohup caffeinate -dis >/dev/null 2>&1 &
+	disown
+	echo $! >"$CAFFIENE_PID_FILE"
 }
 
-function dot_turkey() {
-  if [[ -f "$CAFFIENE_PID_FILE" ]]; then
-    kill "$(cat "$CAFFIENE_PID_FILE")" 2>/dev/null
-    rm -f "$CAFFIENE_PID_FILE"
-  fi
-}
-
-function dot_death() {
+function dot_kill() {
   killall coreaudiod
   killall Finder
   killall Dock 
   killall SystemUIServer
+}
+
+function dot_bot() {
+	if (( $# == 0 )); then; 
+		echo "${BOLD}ERROR:${RESET} Claude config not specified."
+		exit 1
+	fi
+
+	local name="$1"
+	local dir="$XDG_CONFIG_HOME/claude/$name"
+	if [[ ! -d "$dir" ]]; then
+		echo "${BOLD}ERROR:${RESET} No claude config ${BLUE}$name${RESET} at $dir"
+		exit 1
+	fi
+
+	shift
+	CLAUDE_CONFIG_DIR="$dir" exec claude "$@"
 }
 
 function dot_zsh_prompt() {

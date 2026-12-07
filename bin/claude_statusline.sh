@@ -125,7 +125,8 @@ else
 fi
 
 effort="default"
-settings_path="$HOME/.claude/settings.json"
+config_dir="${CLAUDE_CONFIG_DIR:-$HOME/.claude}"
+settings_path="$config_dir/settings.json"
 if [ -f "$settings_path" ]; then
     effort=$(jq -r '.effortLevel // "default"' "$settings_path" 2>/dev/null)
 fi
@@ -205,7 +206,7 @@ if [ -n "$stdin_five_pct" ]; then
 fi
 
 # ── Fallback: API call (cached) ────────────────────────
-cache_file="/tmp/claude/statusline-usage-cache.json"
+cache_file="/tmp/claude/statusline-usage-cache-$(basename "$config_dir").json"
 cache_max_age=60
 mkdir -p /tmp/claude
 
@@ -227,18 +228,18 @@ if ! $has_stdin_rates; then
 
     if $needs_refresh; then
         token=""
+        creds_file="$config_dir/.credentials.json"
         if [ -n "$CLAUDE_CODE_OAUTH_TOKEN" ]; then
             token="$CLAUDE_CODE_OAUTH_TOKEN"
-        elif command -v security >/dev/null 2>&1; then
-            blob=$(security find-generic-password -s "Claude Code-credentials" -w 2>/dev/null)
-            if [ -n "$blob" ]; then
-                token=$(echo "$blob" | jq -r '.claudeAiOauth.accessToken // empty' 2>/dev/null)
-            fi
+        elif [ -f "$creds_file" ]; then
+            token=$(jq -r '.claudeAiOauth.accessToken // empty' "$creds_file" 2>/dev/null)
         fi
         if [ -z "$token" ] || [ "$token" = "null" ]; then
-            creds_file="${HOME}/.claude/.credentials.json"
-            if [ -f "$creds_file" ]; then
-                token=$(jq -r '.claudeAiOauth.accessToken // empty' "$creds_file" 2>/dev/null)
+            if command -v security >/dev/null 2>&1; then
+                blob=$(security find-generic-password -s "Claude Code-credentials" -w 2>/dev/null)
+                if [ -n "$blob" ]; then
+                    token=$(echo "$blob" | jq -r '.claudeAiOauth.accessToken // empty' 2>/dev/null)
+                fi
             fi
         fi
         if [ -z "$token" ] || [ "$token" = "null" ]; then

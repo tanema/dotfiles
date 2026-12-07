@@ -30,5 +30,5 @@ bindkey "^[[A" history-beginning-search-backward-end
 bindkey "^[[B" history-beginning-search-forward-end
 
 alias ls='ls -GoAhFD "%d/%m/%y %H:%M"'
-
+alias claude="dot bot"
 eval "$($HOME/workspace/dotfiles/bin/dot zsh)"
